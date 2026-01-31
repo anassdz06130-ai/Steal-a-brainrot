@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Steal a Brainrot – Gameplay</title>
+<style>
+body { margin:0; overflow:hidden; }
+#ui {
+  position:absolute;
+  top:10px; left:10px;
+  background:rgba(0,0,0,0.5);
+  color:white;
+  font-family:Arial;
+  padding:10px;
+  border-radius:8px;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+💰 Argent : <span id="money">1000</span> €<br>
+🧠 Brainrots : <span id="brains">0</span><br>
+🎮 ZQSD + E
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+/* SCENE */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+/* CAMERA */
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 1000);
+
+/* RENDERER */
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+/* LIGHT */
+scene.add(new THREE.AmbientLight(0xffffff,0.7));
+const sun = new THREE.DirectionalLight(0xffffff,1);
+sun.position.set(10,20,10);
+scene.add(sun);
+
+/* GROUND */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(100,100),
+  new THREE.MeshStandardMaterial({color:0x2ecc71})
+);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+/* RED CARPET */
+const carpet = new THREE.Mesh(
+  new THREE.PlaneGeometry(6,60),
+  new THREE.MeshStandardMaterial({color:0xff0000})
+);
+carpet.rotation.x = -Math.PI/2;
+carpet.position.y = 0.01;
+scene.add(carpet);
+
+/* BASE (SIDE) */
+const base = new THREE.Mesh(
+  new THREE.BoxGeometry(8,1,8),
+  new THREE.MeshStandardMaterial({color:0x555555})
+);
+base.position.set(20,0.5,0);
+scene.add(base);
+
+/* PLAYER */
+const player = new THREE.Mesh(
+  new THREE.BoxGeometry(1,2,1),
+  new THREE.MeshStandardMaterial({color:0x00ffee})
+);
+player.position.set(0,1,15);
+scene.add(player);
+
+camera.position.set(0,8,14);
+
+/* CONTROLS */
+const keys = {};
+addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+/* GAME DATA */
+let money = 1000;
+let storedBrainrots = 0;
+let pendingMoney = 0;
+const brainrotPrice = 100;
+
+/* BRAINROTS */
+const brainrots = [];
+
+function spawnBrainrot(){
+  const b = new THREE.Mesh(
+    new THREE.SphereGeometry(0.5,32,32),
+    new THREE.MeshStandardMaterial({color:0xff66cc})
+  );
+  b.position.set(0,1,30);
+  b.userData = { state:"slide" };
+  scene.add(b);
+  brainrots.push(b);
+}
+
+setInterval(spawnBrainrot, 3000);
+
+/* LOOP */
+function animate(){
+  requestAnimationFrame(animate);
+
+  /* PLAYER MOVE */
+  const speed = 0.15;
+  if(keys["z"]||keys["w"]) player.position.z -= speed;
+  if(keys["s"]) player.position.z += speed;
+  if(keys["q"]||keys["a"]) player.position.x -= speed;
+  if(keys["d"]) player.position.x += speed;
+
+  /* CAMERA FOLLOW */
+  camera.position.lerp(
+    new THREE.Vector3(
+      player.position.x,
+      player.position.y+8,
+      player.position.z+14
+    ),0.1
+  );
+  camera.lookAt(player.position);
+
+  /* BRAINROT LOGIC */
+  brainrots.forEach((b,i)=>{
+    if(b.userData.state==="slide"){
+      b.position.z -= 0.1;
+
+      // PRESS E TO BUY
+      if(
+        b.position.distanceTo(player.position)<1.5 &&
+        keys["e"] &&
+        money >= brainrotPrice
+      ){
+        money -= brainrotPrice;
+        b.userData.state = "toBase";
+      }
+    }
+
+    if(b.userData.state==="toBase"){
+      b.position.lerp(base.position,0.08);
+      if(b.position.distanceTo(base.position)<0.5){
+        scene.remove(b);
+        brainrots.splice(i,1);
+        storedBrainrots++;
+        pendingMoney += 50; // income per brainrot
+        document.getElementById("brains").textContent = storedBrainrots;
+      }
+    }
+
+    b.rotation.y += 0.05;
+  });
+
+  /* COLLECT MONEY IN BASE */
+  if(player.position.distanceTo(base.position)<4){
+    if(pendingMoney>0){
+      money += pendingMoney;
+      pendingMoney = 0;
+    }
+  }
+
+  document.getElementById("money").textContent = money;
+
+  renderer.render(scene,camera);
+}
+animate();
+
+/* RESIZE */
+addEventListener("resize",()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
+
+
+
